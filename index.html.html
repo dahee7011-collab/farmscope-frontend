@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>팜스코프 — 내 농지 건강 대시보드</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1208;--bg2:#151c0a;--bg3:#1c2610;--surface:#212d13;--surface2:#2a3a18;--border:rgba(120,160,60,0.15);--border2:rgba(120,160,60,0.28);--green:#7ab63e;--green-light:#a0d060;--green-dim:#3d6020;--amber:#d4882a;--amber-light:#f0a840;--red:#c0442a;--red-light:#e05030;--blue:#3a80b0;--blue-light:#5aaad8;--text:#e8f0d8;--text2:#a8bc88;--text3:#6a8050;--accent:#8fd040}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:"Noto Sans KR",sans-serif;font-size:14px;min-height:100vh;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse 60% 40% at 20% 10%,rgba(80,120,20,.12) 0%,transparent 60%),radial-gradient(ellipse 40% 60% at 80% 80%,rgba(40,80,10,.10) 0%,transparent 60%);pointer-events:none;z-index:0}
+header{position:sticky;top:0;z-index:100;background:rgba(14,18,8,.88);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);padding:0 32px;height:56px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-family:"DM Serif Display",serif;font-size:20px;color:var(--accent)}
+.logo span{color:var(--text3);font-size:12px;font-family:"Noto Sans KR",sans-serif;font-weight:300;margin-left:10px}
+.api-status{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text3)}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--text3)}
+.status-dot.on{background:var(--green);box-shadow:0 0 6px var(--green)}
+main{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:28px 24px}
+.setup-panel{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:22px 26px;margin-bottom:22px}
+.setup-title{font-size:11px;font-weight:500;color:var(--text2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}
+.setup-grid{display:grid;grid-template-columns:1fr 1.1fr 1fr auto;gap:10px;align-items:end}
+.field label{display:block;font-size:11px;color:var(--text3);margin-bottom:5px}
+.field input,.field select{width:100%;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;padding:9px 13px;color:var(--text);font-family:"Noto Sans KR",sans-serif;font-size:13px;outline:none;transition:border-color .2s}
+.field input:focus,.field select:focus{border-color:var(--green)}
+.field select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27 viewBox=%270 0 12 8%27%3E%3Cpath d=%27M1 1l5 5 5-5%27 stroke=%27%236a8050%27 stroke-width=%271.5%27 fill=%27none%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.field select option{background:var(--bg2);color:var(--text)}
+.field-hint{font-size:10px;color:var(--text3);margin-top:4px}
+.btn-fetch{background:var(--green);color:#0e1208;border:none;border-radius:8px;padding:9px 22px;font-family:"Noto Sans KR",sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:background .2s;white-space:nowrap}
+.btn-fetch:hover{background:var(--green-light)}
+.btn-fetch:disabled{background:var(--green-dim);cursor:not-allowed}
+.pnu-breakdown{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.pnu-part{font-size:11px;padding:3px 10px;border-radius:10px;background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
+.pnu-part strong{color:var(--accent);margin-right:4px}
+.cors-notice{margin-top:10px;padding:8px 12px;background:rgba(212,136,42,.08);border:1px solid rgba(212,136,42,.2);border-radius:8px;font-size:11px;color:var(--amber-light);line-height:1.7}
+.section-title{font-size:11px;font-weight:500;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.section-title::after{content:"";flex:1;height:1px;background:var(--border)}
+.farmland-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:9px;margin-bottom:22px}
+.farm-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px 15px;cursor:pointer;transition:border-color .2s,background .2s;position:relative;overflow:hidden}
+.farm-card::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--green-dim),transparent);opacity:0;transition:opacity .2s}
+.farm-card:hover,.farm-card.active{border-color:var(--green);background:var(--surface2)}
+.farm-card.active::before{opacity:1}
+.farm-name{font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px}
+.farm-meta{font-size:11px;color:var(--text3)}
+.farm-crop{font-size:11px;color:var(--green);margin-top:4px;font-weight:500}
+.farm-actions{position:absolute;top:8px;right:8px;display:flex;gap:4px;opacity:0;transition:opacity .15s}
+.farm-card:hover .farm-actions{opacity:1}
+.farm-btn{width:22px;height:22px;border-radius:5px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1}
+.farm-btn.edit{background:rgba(58,128,176,.18);color:var(--blue-light)}
+.farm-btn.edit:hover{background:rgba(58,128,176,.35)}
+.farm-btn.del{background:rgba(192,68,42,.18);color:var(--red-light)}
+.farm-btn.del:hover{background:rgba(192,68,42,.35)}
+.farm-count{font-size:10px;color:var(--text3);padding:2px 7px;border-radius:8px;background:var(--bg3);margin-left:auto}
+.loading{text-align:center;padding:60px;color:var(--text3)}
+.spinner{width:28px;height:28px;border:2px solid var(--border2);border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.dashboard{display:grid;grid-template-columns:310px 1fr;gap:16px;margin-bottom:18px}
+.score-card{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:22px;display:flex;flex-direction:column;align-items:center}
+.score-label{font-size:11px;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px}
+.ring-wrap{position:relative;width:144px;height:144px;margin-bottom:14px}
+.ring-wrap svg{width:100%;height:100%}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-num{font-size:38px;font-weight:600;color:var(--text);line-height:1}
+.ring-max{font-size:11px;color:var(--text3);margin-top:2px}
+.grade-badge{font-size:12px;font-weight:600;padding:4px 16px;border-radius:20px;margin-bottom:14px}
+.grade-good{background:rgba(122,182,62,.15);color:var(--green-light);border:1px solid rgba(122,182,62,.3)}
+.grade-mid{background:rgba(212,136,42,.15);color:var(--amber-light);border:1px solid rgba(212,136,42,.3)}
+.grade-bad{background:rgba(192,68,42,.15);color:var(--red-light);border:1px solid rgba(192,68,42,.3)}
+.score-items{width:100%;display:flex;flex-direction:column;gap:8px}
+.score-item{display:flex;align-items:center;gap:8px}
+.sil{font-size:12px;color:var(--text2);width:44px;flex-shrink:0}
+.score-bar{flex:1;height:5px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.score-bar-fill{height:100%;border-radius:3px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+.siv{font-size:12px;font-weight:500;color:var(--text);width:40px;text-align:right;flex-shrink:0}
+.farm-tags{display:flex;flex-wrap:wrap;gap:5px;width:100%;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.ftag{font-size:11px;padding:3px 9px;border-radius:10px;background:var(--bg2);color:var(--text2);border:1px solid var(--border)}
+.ftag.active-crop{background:rgba(122,182,62,.12);border-color:rgba(122,182,62,.3);color:var(--green-light)}
+.info-panels{display:flex;flex-direction:column;gap:11px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px}
+.panel-title{font-size:11px;font-weight:500;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:11px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.panel-sub{font-size:10px;font-weight:400;color:var(--text3);letter-spacing:0;text-transform:none;margin-left:4px}
+.sb{font-size:10px;font-weight:400;letter-spacing:0;text-transform:none;padding:2px 8px;border-radius:8px;background:var(--bg3);border:1px solid var(--border);color:var(--text3);margin-left:auto}
+.sb.live{border-color:rgba(122,182,62,.3);color:var(--green)}
+.sb.mock{border-color:rgba(212,136,42,.3);color:var(--amber-light)}
+.sb.info{border-color:rgba(58,128,176,.3);color:var(--blue-light);margin-left:4px}
+.weather-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.weather-item{text-align:center;background:var(--bg2);border-radius:10px;padding:9px 5px}
+.weather-icon{font-size:17px;margin-bottom:4px}
+.weather-val{font-size:14px;font-weight:500;color:var(--text)}
+.weather-key{font-size:10px;color:var(--text3);margin-top:2px}
+.weekly-list{display:flex;flex-direction:column;gap:4px}
+.weekly-item{display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid var(--border)}
+.weekly-item:last-child{border-bottom:none}
+.wday{font-size:12px;color:var(--text2);width:38px;flex-shrink:0}
+.wbar{flex:1;height:4px;background:var(--bg3);border-radius:2px;overflow:hidden}
+.wbar-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--blue),var(--amber))}
+.wtmin{font-size:11px;color:var(--blue-light);width:28px;text-align:right}
+.wtmax{font-size:11px;color:var(--amber-light);width:28px}
+.wsky{font-size:11px;color:var(--text3);width:56px;text-align:right}
+.wrain{font-size:11px;color:var(--blue-light);width:34px;text-align:right}
+.pest-list{display:flex;flex-direction:column;gap:6px}
+.pest-item{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;background:var(--bg2);border-radius:10px;border-left:3px solid}
+.pest-item.high{border-color:var(--red)}.pest-item.mid{border-color:var(--amber)}.pest-item.low{border-color:var(--green-dim)}
+.pest-name{font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px}
+.pest-meta{font-size:11px;color:var(--text3)}
+.pest-badge{font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;margin-left:auto;flex-shrink:0}
+.pest-badge.high{background:rgba(192,68,42,.2);color:var(--red-light)}
+.pest-badge.mid{background:rgba(212,136,42,.2);color:var(--amber-light)}
+.pest-badge.low{background:rgba(61,96,32,.3);color:var(--green)}
+.soil-date{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text3);margin-bottom:10px;flex-wrap:wrap}
+.soil-date-badge{background:var(--bg3);border:1px solid var(--border2);border-radius:6px;padding:2px 8px;font-size:10px;color:var(--text2)}
+.soil-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}
+.soil-item{background:var(--bg2);border-radius:10px;padding:9px;text-align:center}
+.soil-val{font-size:16px;font-weight:500;color:var(--text)}
+.soil-key{font-size:10px;color:var(--text3);margin-top:2px}
+.soil-status{font-size:10px;margin-top:3px;font-weight:500}
+.soil-status.good{color:var(--green)}.soil-status.warn{color:var(--amber-light)}.soil-status.bad{color:var(--red-light)}
+.divider{height:1px;background:var(--border);margin:12px 0}
+.sub-title{font-size:11px;font-weight:500;color:var(--text2);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.sub-title span{font-size:10px;font-weight:400;color:var(--text3)}
+.fert-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:8px}
+.fert-item{background:var(--bg2);border-radius:10px;padding:9px;text-align:center;border-left:2px solid var(--green-dim)}
+.fert-val{font-size:16px;font-weight:500;color:var(--text)}
+.fert-key{font-size:10px;color:var(--text3);margin-top:2px}
+.fert-unit{font-size:9px;color:var(--text3);margin-top:1px}
+.lime-row{font-size:11px;padding:6px 10px;border-radius:8px;background:var(--bg3)}
+.aptitude-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.apt-item{background:var(--bg2);border-radius:10px;padding:9px 8px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.apt-icon{font-size:18px}
+.apt-name{font-size:11px;color:var(--text2);font-weight:500}
+.apt-grade{font-size:10px;font-weight:600;padding:2px 8px;border-radius:8px;margin-top:2px}
+.ag1{background:rgba(122,182,62,.15);color:var(--green-light)}
+.ag2{background:rgba(58,128,176,.15);color:var(--blue-light)}
+.ag3{background:rgba(212,136,42,.15);color:var(--amber-light)}
+.ag4{background:rgba(192,68,42,.15);color:var(--red-light)}
+.action-list{display:flex;flex-direction:column;gap:6px}
+.action-item{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:10px;background:var(--bg2);border:1px solid var(--border)}
+.action-icon{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.action-icon.urgent{background:rgba(192,68,42,.2)}.action-icon.warn{background:rgba(212,136,42,.15)}.action-icon.ok{background:rgba(61,96,32,.25)}
+.action-text{flex:1}
+.action-title{font-size:12px;font-weight:500;color:var(--text);margin-bottom:1px}
+.action-desc{font-size:11px;color:var(--text3)}
+.action-when{font-size:11px;color:var(--text3);flex-shrink:0}
+.bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.empty{text-align:center;padding:80px 24px;color:var(--text3)}
+.empty-icon{font-size:48px;margin-bottom:14px;opacity:.5}
+.empty-title{font-size:18px;color:var(--text2);margin-bottom:8px;font-family:"DM Serif Display",serif}
+.empty-desc{font-size:13px;line-height:1.7}
+.toast{position:fixed;bottom:24px;right:24px;z-index:999;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:11px 16px;font-size:13px;color:var(--text);transform:translateY(80px);opacity:0;transition:all .3s cubic-bezier(.4,0,.2,1);max-width:300px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.error{border-color:rgba(192,68,42,.4);color:var(--red-light)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.fade-up{animation:fadeUp .35s ease forwards}
+.fade-up-2{animation:fadeUp .35s .07s ease both}
+.fade-up-3{animation:fadeUp .35s .14s ease both}
+.fade-up-4{animation:fadeUp .35s .21s ease both}
+@media(max-width:1000px){.dashboard{grid-template-columns:1fr}.bottom-grid{grid-template-columns:1fr}.weather-grid{grid-template-columns:repeat(2,1fr)}.setup-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){header{padding:0 16px}main{padding:16px}.setup-grid{grid-template-columns:1fr}.aptitude-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">팜스코프 <span>FARMSCOPE</span></div>
+  <div class="api-status"><div class="status-dot" id="statusDot"></div><span id="statusText">대기 중</span></div>
+</header>
+<main>
+  <div class="setup-panel fade-up">
+    <div class="setup-title">설정</div>
+    <div class="setup-grid" style="grid-template-columns:200px 1fr 1fr auto">
+      <div class="field">
+        <label>백엔드 서버 주소</label>
+        <input type="text" id="serverUrl" value="https://farmscope-backend-production.up.railway.app/" placeholder="https://farmscope-backend-production.up.railway.app/">
+        <div class="field-hint">서버 실행 후 조회하기를 누르세요</div>
+      </div>
+      <div class="field">
+        <label>PNU (필지고유번호 19자리)</label>
+        <input type="text" id="pnuInput" placeholder="4410025022101350000" maxlength="19" oninput="onPnuInput(this.value)">
+      </div>
+      <div class="field">
+        <label>재배 작물</label>
+        <select id="cropSelect" onchange="onCropChange(this.value)">
+          <option value="auto">🔍 지목 기반 자동</option>
+          <option value="rice">🌾 벼</option>
+          <option value="barley">🌿 보리</option>
+          <option value="cabbage">🥬 배추</option>
+          <option value="radish">🫚 무</option>
+          <option value="pepper">🌶 고추</option>
+          <option value="garlic">🧄 마늘</option>
+          <option value="onion">🧅 양파</option>
+          <option value="potato">🥔 감자</option>
+          <option value="sweetpotato">🍠 고구마</option>
+          <option value="apple">🍎 사과</option>
+          <option value="pear">🍐 배</option>
+          <option value="grape">🍇 포도</option>
+          <option value="strawberry">🍓 딸기</option>
+          <option value="watermelon">🍉 수박</option>
+          <option value="soybean">🫘 콩</option>
+        </select>
+      </div>
+      <button class="btn-fetch" id="fetchBtn" onclick="fetchAll()">조회하기</button>
+    </div>
+    <div class="pnu-breakdown" id="pnuBreakdown" style="display:none"></div>
+    <div class="cors-notice" id="serverStatus">
+      서버 주소를 확인하고 조회하기를 누르세요. 서버가 실행 중이어야 실제 데이터가 표시됩니다.
+    </div>
+  </div>
+
+  <div class="section-title">내 농지 목록</div>
+  <div class="farmland-list" id="farmList"></div>
+
+  <!-- 농지 추가/수정 모달 -->
+  <div id="farmModal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);align-items:center;justify-content:center">
+    <div style="background:var(--surface);border:1px solid var(--border2);border-radius:18px;padding:28px 32px;width:420px;max-width:95vw;position:relative">
+      <div style="font-size:15px;font-weight:500;color:var(--text);margin-bottom:20px" id="modalTitle">농지 추가</div>
+      <div style="margin-bottom:12px"><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:5px">농지 이름</label>
+        <input id="mName" type="text" placeholder="예: 1번 논" style="width:100%;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;padding:9px 13px;color:var(--text);font-family:inherit;font-size:13px;outline:none">
+      </div>
+      <div style="margin-bottom:12px"><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:5px">PNU (필지고유번호 19자리)</label>
+        <input id="mPnu" type="text" placeholder="4410025022101350000" maxlength="19" style="width:100%;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;padding:9px 13px;color:var(--text);font-family:inherit;font-size:13px;outline:none;letter-spacing:.06em" oninput="this.value=this.value.replace(/\D/g,\'\')">
+      </div>
+      <div style="margin-bottom:12px"><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:5px">주소 (선택)</label>
+        <input id="mAddr" type="text" placeholder="예: 충남 논산시 연산면" style="width:100%;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;padding:9px 13px;color:var(--text);font-family:inherit;font-size:13px;outline:none">
+      </div>
+      <div style="margin-bottom:20px"><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:5px">재배 작물 (선택)</label>
+        <select id="mCrop" style="width:100%;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;padding:9px 13px;color:var(--text);font-family:inherit;font-size:13px;outline:none;cursor:pointer">
+          <option value="auto">🔍 지목 기반 자동</option>
+          <option value="rice">🌾 벼</option>
+          <option value="barley">🌿 보리</option>
+          <option value="cabbage">🥬 배추</option>
+          <option value="radish">🫚 무</option>
+          <option value="pepper">🌶 고추</option>
+          <option value="garlic">🧄 마늘</option>
+          <option value="onion">🧅 양파</option>
+          <option value="potato">🥔 감자</option>
+          <option value="sweetpotato">🍠 고구마</option>
+          <option value="apple">🍎 사과</option>
+          <option value="pear">🍐 배</option>
+          <option value="grape">🍇 포도</option>
+          <option value="strawberry">🍓 딸기</option>
+          <option value="watermelon">🍉 수박</option>
+          <option value="soybean">🫘 콩</option>
+        </select>
+      </div>
+      <div id="mError" style="font-size:11px;color:var(--red-light);margin-bottom:10px;display:none"></div>
+      <div style="display:flex;gap:8px">
+        <button onclick="saveFarm()" style="flex:1;background:var(--green);color:#0e1208;border:none;border-radius:8px;padding:10px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer">저장</button>
+        <button onclick="closeModal()" style="flex:1;background:transparent;color:var(--text2);border:1px solid var(--border2);border-radius:8px;padding:10px;font-family:inherit;font-size:13px;cursor:pointer">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dashboardArea">
+    <div class="empty"><div class="empty-icon">🌾</div><div class="empty-title">농지를 선택하고 조회하세요</div><div class="empty-desc">작물을 직접 선택하면 해당 작물 기준으로 토양·기상 점수가 다르게 산출됩니다<br><br><span style="font-size:12px">API 키 없이도 <strong style="color:var(--green-light)">목업 데이터</strong>로 화면을 확인할 수 있습니다</span></div></div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+// ── 작물별 기준값 테이블 ──
+// ph:[절대min, 최적min, 최적max, 절대max], temp:[최적min°C, 최적max°C]
+// om: 유기물 적정 최솟값(g/kg), avP: 유효인산 적정 최솟값(mg/kg)
+const CROP_CRITERIA = {
+  auto:        {n:'자동',      e:'🔍',c:'00',ph:[5.5,6.0,7.0,7.5],temp:[12,26],om:25,avP:80},
+  rice:        {n:'벼',        e:'🌾',c:'01',ph:[5.0,5.5,7.0,7.5],temp:[20,30],om:25,avP:80,  pests:['도열병','벼멸구','흰잎마름병','이화명나방']},
+  barley:      {n:'보리',      e:'🌿',c:'01',ph:[5.5,6.0,7.0,7.5],temp:[8,18], om:20,avP:70,  pests:['줄기녹병','흰가루병','보리황화바이러스']},
+  cabbage:     {n:'배추',      e:'🥬',c:'04',ph:[6.0,6.5,7.5,8.0],temp:[12,20],om:30,avP:100, pests:['무름병','진딧물','배추흰나비','파밤나방']},
+  radish:      {n:'무',        e:'🫚',c:'04',ph:[5.5,6.0,7.0,7.5],temp:[15,22],om:25,avP:90,  pests:['무름병','뿌리혹병','진딧물']},
+  pepper:      {n:'고추',      e:'🌶',c:'04',ph:[5.5,6.0,7.0,7.5],temp:[22,28],om:25,avP:100, pests:['역병','탄저병','담배거세미나방','진딧물']},
+  garlic:      {n:'마늘',      e:'🧄',c:'04',ph:[5.5,6.0,7.0,7.5],temp:[15,22],om:20,avP:80,  pests:['흑색썩음균핵병','잎마름병','파총채벌레']},
+  onion:       {n:'양파',      e:'🧅',c:'04',ph:[5.5,6.0,7.0,7.5],temp:[15,25],om:20,avP:80,  pests:['노균병','잎마름병','파총채벌레','고자리파리']},
+  potato:      {n:'감자',      e:'🥔',c:'04',ph:[5.0,5.5,6.5,7.0],temp:[15,22],om:25,avP:90,  pests:['역병','풋마름병','감자잎말이진딧물']},
+  sweetpotato: {n:'고구마',    e:'🍠',c:'04',ph:[5.0,5.5,6.5,7.0],temp:[22,30],om:15,avP:70,  pests:['덩굴쪼김병','고구마뿔나방','진딧물']},
+  apple:       {n:'사과',      e:'🍎',c:'02',ph:[6.0,6.5,7.0,7.5],temp:[15,25],om:30,avP:100, pests:['화상병','점무늬낙엽병','사과진딧물','복숭아순나방']},
+  pear:        {n:'배',        e:'🍐',c:'02',ph:[5.5,6.0,7.0,7.5],temp:[15,25],om:25,avP:90,  pests:['검은별무늬병','화상병','배나무이','복숭아순나방']},
+  grape:       {n:'포도',      e:'🍇',c:'02',ph:[6.0,6.5,7.0,7.5],temp:[20,28],om:25,avP:90,  pests:['새눈무늬병','노균병','포도유리나방','점박이응애']},
+  strawberry:  {n:'딸기',      e:'🍓',c:'08',ph:[5.5,6.0,6.5,7.0],temp:[18,25],om:25,avP:80,  pests:['잿빛곰팡이병','탄저병','응애','파밤나방']},
+  watermelon:  {n:'수박',      e:'🍉',c:'04',ph:[5.5,6.0,7.0,7.5],temp:[22,30],om:20,avP:80,  pests:['덩굴쪼김병','탄저병','진딧물','총채벌레']},
+  soybean:     {n:'콩',        e:'🫘',c:'01',ph:[6.0,6.5,7.0,7.5],temp:[20,28],om:20,avP:70,  pests:['콩씨스트선충','불마름병','콩나방','점박이응애']},
+};
+
+const JIMOK_AUTO = {1:'rice',2:'cabbage',3:'apple',4:'strawberry',5:'soybean'};
+const SIDO={'11':'서울','21':'부산','22':'대구','23':'인천','24':'광주','25':'대전','26':'울산','29':'세종','31':'경기','32':'강원','33':'충북','34':'충남','35':'전북','36':'전남','37':'경북','38':'경남','39':'제주','41':'경기','42':'강원','43':'충북','44':'충남','45':'전북','46':'전남','47':'경북','48':'경남','50':'제주'};
+const JNMS={1:'논',2:'밭',3:'과수원',4:'목장',5:'임야',8:'대',9:'공장',14:'도로'};
+// 기상 목업: mockWth 함수에서 계절·날짜 기반으로 동적 생성
+const SCOORD={'44100':{lat:36.23,lng:127.08},'44130':{lat:36.46,lng:127.15},'41300':{lat:37.27,lng:127.01},'41130':{lat:37.41,lng:126.79},'42110':{lat:37.75,lng:128.87},'11110':{lat:37.57,lng:126.97},'46110':{lat:34.81,lng:126.46},'47110':{lat:36.57,lng:128.72},'48110':{lat:35.17,lng:128.07}};
+
+let cPnu='4410025022101350000', cName='1번 논', cJimok=1, cCropKey='auto';
+const _c={};
+function cg(k){const e=_c[k];if(e&&e.x>Date.now())return e.d;return null}
+function cs(k,d,s){_c[k]={d,x:Date.now()+s*1000}}
+
+function getActiveCrop(){
+  if(cCropKey!=='auto' && CROP_CRITERIA[cCropKey]) return {key:cCropKey,...CROP_CRITERIA[cCropKey]};
+  const key=JIMOK_AUTO[cJimok]||'cabbage';
+  return {key,...CROP_CRITERIA[key]};
+}
+
+function onCropChange(val){
+  cCropKey=val;
+  const sel=document.getElementById('cropSelect');
+  sel.style.borderColor = val==='auto' ? '' : 'var(--green)';
+}
+
+function ppnu(v){if(!v||v.length<5)return null;const jc=v.length>=17?(parseInt(v.substring(15,17))||1):1;return{sido:SIDO[v.substring(0,2)]||'미확인',sigun:v.substring(0,5),jimok:JNMS[jc]||'기타',jc};}
+
+function onPnuInput(val){
+  const v=val.replace(/\D/g,'');
+  document.getElementById('pnuInput').value=v;
+  const bd=document.getElementById('pnuBreakdown');
+  if(v.length<5){bd.style.display='none';return;}
+  const p=ppnu(v);if(!p){bd.style.display='none';return;}
+  const ac=getActiveCrop();
+  bd.style.display='flex';
+  bd.innerHTML='<span class="pnu-part"><strong>시도</strong>'+p.sido+'</span>'
+    +'<span class="pnu-part"><strong>시군</strong>'+p.sigun+'</span>'
+    +'<span class="pnu-part"><strong>지목</strong>'+p.jimok+'</span>'
+    +'<span class="pnu-part"><strong>재배 작물</strong>'+ac.e+' '+ac.n+'</span>';
+  cPnu=v; cJimok=p.jc;
+}
+
+// ── 농지 데이터 관리 (localStorage) ──
+const DEFAULT_FARMS = [
+  {id:1, name:'1번 논',     pnu:'4410025022101350000', addr:'충남 논산시 연산면', crop:'rice'},
+  {id:2, name:'2번 밭',     pnu:'4410025022200020000', addr:'충남 논산시 연산면', crop:'cabbage'},
+  {id:3, name:'3번 과수원', pnu:'4410025022300030000', addr:'충남 논산시 양촌면', crop:'apple'},
+  {id:4, name:'4번 시설재배',pnu:'4410025022400040000', addr:'충남 논산시 가야곡면',crop:'strawberry'},
+  {id:5, name:'경기 수원 논',pnu:'4130025021100010000', addr:'경기도 수원시',      crop:'rice'},
+  {id:6, name:'강원 강릉 밭',pnu:'4211025021200020000', addr:'강원도 강릉시',      crop:'cabbage'},
+];
+
+function loadFarms(){
+  try{ const d=localStorage.getItem('farmscope_farms'); return d?JSON.parse(d):DEFAULT_FARMS; }
+  catch(e){ return DEFAULT_FARMS; }
+}
+function saveFarms(farms){
+  try{ localStorage.setItem('farmscope_farms',JSON.stringify(farms)); }catch(e){}
+}
+function nextId(farms){ return farms.length?Math.max(...farms.map(f=>f.id))+1:1; }
+
+// ── 농지 카드 렌더링 ──
+function renderFarmList(){
+  const farms=loadFarms();
+  const wrap=document.getElementById('farmList');
+  if(!wrap)return;
+  wrap.innerHTML='';
+  const cr=getActiveCrop();
+  farms.forEach(f=>{
+    const c=CROP_CRITERIA[f.crop]||cr;
+    const card=document.createElement('div');
+    card.className='farm-card'+(cPnu===f.pnu?' active':'');
+    card.innerHTML=
+      '<div class="farm-name">'+escHtml(f.name)+'</div>'
+      +'<div class="farm-meta">'+escHtml(f.addr||'')+'</div>'
+      +'<div class="farm-crop">'+(c&&c.e?c.e:'')+' '+(c&&c.n?c.n:'')+'</div>'
+      +'<div class="farm-actions">'
+        +'<button class="farm-btn edit" onclick="event.stopPropagation();openModal('+f.id+')" title="수정">✎</button>'
+        +'<button class="farm-btn del"  onclick="event.stopPropagation();deleteFarm('+f.id+')" title="삭제">✕</button>'
+      +'</div>';
+    card.onclick=()=>selFarm(f);
+    wrap.appendChild(card);
+  });
+  // 추가 버튼
+  const add=document.createElement('div');
+  add.className='farm-card';
+  add.style.cssText='border:1px dashed var(--border2);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;color:var(--text3)';
+  add.innerHTML='<div style="font-size:20px">+</div><div style="font-size:12px">농지 추가</div>';
+  add.onclick=()=>openModal(null);
+  wrap.appendChild(add);
+}
+
+function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function selFarm(f){
+  cPnu=f.pnu; cName=f.name; cCropKey=f.crop||'auto';
+  const p=ppnu(f.pnu); if(p) cJimok=p.jc;
+  document.getElementById('pnuInput').value=f.pnu;
+  document.getElementById('cropSelect').value=f.crop||'auto';
+  onCropChange(f.crop||'auto');
+  onPnuInput(f.pnu);
+  renderFarmList();
+}
+
+function sel(el,pnu,name,jc){
+  cPnu=pnu; cName=name; cJimok=jc;
+  document.getElementById('pnuInput').value=pnu;
+  onPnuInput(pnu);
+  renderFarmList();
+}
+
+// ── 모달 ──
+let modalEditId=null;
+function openModal(id){
+  modalEditId=id;
+  const farms=loadFarms();
+  const f=id?farms.find(x=>x.id===id):null;
+  document.getElementById('modalTitle').textContent=id?'농지 수정':'농지 추가';
+  document.getElementById('mName').value=f?f.name:'';
+  document.getElementById('mPnu').value=f?f.pnu:'';
+  document.getElementById('mAddr').value=f?f.addr||'':'';
+  document.getElementById('mCrop').value=f?f.crop||'auto':'auto';
+  document.getElementById('mError').style.display='none';
+  document.getElementById('farmModal').style.display='flex';
+  setTimeout(()=>document.getElementById('mName').focus(),50);
+}
+function closeModal(){ document.getElementById('farmModal').style.display='none'; }
+
+function saveFarm(){
+  const name=document.getElementById('mName').value.trim();
+  const pnu=document.getElementById('mPnu').value.trim();
+  const addr=document.getElementById('mAddr').value.trim();
+  const crop=document.getElementById('mCrop').value;
+  const err=document.getElementById('mError');
+  if(!name){ err.textContent='농지 이름을 입력해주세요'; err.style.display='block'; return; }
+  if(!pnu||pnu.length!==19||!/^\d+$/.test(pnu)){ err.textContent='PNU는 숫자 19자리여야 합니다'; err.style.display='block'; return; }
+  const farms=loadFarms();
+  if(modalEditId){
+    const i=farms.findIndex(f=>f.id===modalEditId);
+    if(i>=0) farms[i]={...farms[i],name,pnu,addr,crop};
+  } else {
+    farms.push({id:nextId(farms),name,pnu,addr,crop});
+  }
+  saveFarms(farms);
+  closeModal();
+  const f=farms.find(x=>x.pnu===pnu);
+  if(f) selFarm(f);
+  renderFarmList();
+  showToast((modalEditId?'수정':'추가')+'되었습니다: '+name);
+}
+
+function deleteFarm(id){
+  const farms=loadFarms();
+  const f=farms.find(x=>x.id===id);
+  if(!f)return;
+  if(!confirm('"'+f.name+'" 농지를 삭제하시겠습니까?'))return;
+  const newFarms=farms.filter(x=>x.id!==id);
+  saveFarms(newFarms);
+  if(cPnu===f.pnu){
+    if(newFarms.length){ selFarm(newFarms[0]); }
+    else { cPnu=''; cName=''; document.getElementById('dashboardArea').innerHTML='<div class="empty"><div class="empty-icon">🌾</div><div class="empty-title">농지를 추가해주세요</div></div>'; }
+  }
+  renderFarmList();
+  showToast('삭제되었습니다: '+f.name);
+}
+
+// ESC 키로 모달 닫기
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+// 모달 바깥 클릭 닫기
+document.getElementById('farmModal').addEventListener('click',e=>{ if(e.target===e.currentTarget) closeModal(); });
+
+// ── 목업 데이터 ──
+function mockSoil(jc,pnu){
+  const s=parseInt(pnu.substring(5,12)||'0')%100;
+  const v=(b,r)=>Math.round((b+(s%r-r/2)*.08)*10)/10;
+  const B={1:{ph:6.4,om:28,avP:120,exK:.45,exCa:5.2,exMg:1.8,ec:1.1},2:{ph:6.1,om:22,avP:95,exK:.38,exCa:4.8,exMg:1.5,ec:.9},3:{ph:6.7,om:32,avP:140,exK:.52,exCa:5.8,exMg:2.1,ec:1.3},4:{ph:5.8,om:18,avP:80,exK:.3,exCa:4.2,exMg:1.2,ec:.8},5:{ph:5.5,om:15,avP:60,exK:.25,exCa:3.8,exMg:1.0,ec:.7}};
+  const b=B[jc]||B[1];
+  const now=new Date();
+  const md=(now.getFullYear()-1)+'.'+String(now.getMonth()+1).padStart(2,'0');
+  return{ph:v(b.ph,6),om:v(b.om,14),avP:v(b.avP,30),exK:v(b.exK,4),exCa:v(b.exCa,6),exMg:v(b.exMg,4),ec:v(b.ec,4),surveyDate:md};
+}
+
+function mockWth(pnu){
+  const now=new Date();
+  const month=now.getMonth()+1;
+  const sg=pnu.substring(0,5);
+  const seed=parseInt(pnu.substring(10,14)||'0')%50;
+  const STEMP={1:-2,2:1,3:8,4:14,5:19,6:23,7:26,8:27,9:22,10:16,11:9,12:2};
+  const SRN={1:20,2:25,3:40,4:60,5:70,6:120,7:200,8:180,9:80,10:40,11:35,12:20};
+  const SHM={1:55,2:55,3:58,4:60,5:62,6:72,7:82,8:80,9:72,10:65,11:62,12:58};
+  const ROFF={'44100':-1,'44130':-1,'41300':1,'41130':1,'42110':-3,'11110':2,'46110':2,'46130':2,'47110':0,'48110':1};
+  const baseT=STEMP[month]+(ROFF[sg]||0);
+  const baseRn=SRN[month];
+  const baseHm=SHM[month];
+  const v=(b,r)=>Math.round((b+(seed%r-r/2)*0.1)*10)/10;
+  const avgTemp=v(baseT,10);
+  const isRainy=(seed%10)<(month>=6&&month<=8?5:month>=3&&month<=5?3:2);
+  const todayRn=isRainy?Math.round(baseRn*0.3+(seed%20)):0;
+  const skyCode=isRainy?'비':(baseHm>70?'구름많음':'맑음');
+  const dayNames=['일','월','화','수','목','금','토'];
+  const days=[];
+  for(let i=0;i<6;i++){
+    const d=new Date(now);d.setDate(d.getDate()+i);
+    const dm=d.getMonth()+1;
+    const tBase=STEMP[dm]+(ROFF[sg]||0);
+    const dv=((seed+i*7)%8)-4;
+    const dMin=Math.round(tBase-5+dv*0.5);
+    const dMax=Math.round(tBase+5+dv*0.5);
+    const dRainy=((seed+i*3)%10)<(dm>=6&&dm<=8?4:dm>=3&&dm<=5?3:2);
+    const dRn=dRainy?Math.round(10+(seed+i)%30):0;
+    const dLabel=i===0?'오늘':i===1?'내일':i===2?'모레':dayNames[d.getDay()]+'요일';
+    const dDate=(d.getMonth()+1)+'/'+(d.getDate());
+    const dSky=dRainy?'비':((seed+i)%5===0?'구름많음':'맑음');
+    days.push({day:dLabel,date:dDate,min:dMin,max:dMax,rain:dRn,desc:dSky});
+  }
+  return{avgTemp,maxTemp:Math.round(avgTemp+5),minTemp:Math.round(avgTemp-5),sumRn:todayRn,avgHm:baseHm,sky:skyCode,weekly:days,source:'mock',generatedAt:now.toLocaleString('ko-KR'),month};
+}
+function calcScore(soil,weather,pests,crop){
+  const ph=parseFloat(soil.ph||6.5),om=parseFloat(soil.om||25),avP=parseFloat(soil.avP||100);
+  const [phMin,phOptMin,phOptMax,phMax]=crop.ph;
+
+  // 토양 점수 (40점) — 작물별 최적 pH 범위 기준
+  let phScore;
+  if(ph>=phOptMin&&ph<=phOptMax)      phScore=40;
+  else if(ph>=phMin&&ph<phOptMin)     phScore=Math.round(40-(phOptMin-ph)/(phOptMin-phMin)*20);
+  else if(ph>phOptMax&&ph<=phMax)     phScore=Math.round(40-(ph-phOptMax)/(phMax-phOptMax)*20);
+  else                                 phScore=8;
+  const omBonus  = om>=crop.om?3 : om>=(crop.om*.7)?0 : -4;
+  const avPBonus = avP>=crop.avP?2 : avP>=(crop.avP*.7)?0 : -3;
+  const ss=Math.max(0,Math.min(40,Math.round(phScore+omBonus+avPBonus)));
+
+  // 기상 점수 (30점) — 작물별 생육 최적 온도 기준
+  const [tOptMin,tOptMax]=crop.temp;
+  const t=parseFloat(weather.avgTemp||17);
+  let tScore;
+  if(t>=tOptMin&&t<=tOptMax)          tScore=30;
+  else if(t>=tOptMin-8&&t<tOptMin)    tScore=Math.round(30-(tOptMin-t)/8*16);
+  else if(t>tOptMax&&t<=tOptMax+8)    tScore=Math.round(30-(t-tOptMax)/8*16);
+  else                                 tScore=8;
+  tScore-=weather.sumRn>150?8:weather.sumRn>80?4:0;
+  tScore-=weather.avgHm>85?4:0;
+  const ws2=Math.max(0,Math.min(30,Math.round(tScore)));
+
+  // 병해충 점수 (30점)
+  const h=pests.filter(p=>p.risk==='high').length,m=pests.filter(p=>p.risk==='mid').length;
+  const ps2=Math.max(0,30-h*8-m*4);
+
+  const total=ss+ws2+ps2;
+  return{total,grade:total>=70?'좋음':total>=40?'보통':'나쁨',ss,ws:ws2,ps:ps2,
+    hint:{ph,phOptMin,phOptMax,t,tOptMin,tOptMax,om,avP}};
+}
+
+// ── 비료 처방 ──
+function calcFertilizer(soil,crop){
+  const ph=parseFloat(soil.ph||6.5),om=parseFloat(soil.om||25),avP=parseFloat(soil.avP||100),exK=parseFloat(soil.exK||0.4);
+  const base={rice:{N:9,P:4.5,K:5.7},barley:{N:7,P:4,K:5},cabbage:{N:15,P:8,K:12},radish:{N:12,P:7,K:10},pepper:{N:15,P:8,K:12},garlic:{N:12,P:7,K:9},onion:{N:12,P:7,K:9},potato:{N:13,P:7,K:12},sweetpotato:{N:8,P:5,K:10},apple:{N:12,P:5,K:10},pear:{N:11,P:5,K:9},grape:{N:10,P:4,K:8},strawberry:{N:10,P:6,K:8},watermelon:{N:12,P:7,K:10},soybean:{N:3,P:3,K:5}};
+  const b=base[crop.key]||base.cabbage;
+  return{
+    N:Math.max(0,Math.round((b.N+(om<crop.om*.7?2:om>crop.om*1.3?-2:0))*10)/10),
+    P:Math.max(0,Math.round((b.P+(avP<crop.avP*.7?2:avP>crop.avP*2?-2:0))*10)/10),
+    K:Math.max(0,Math.round((b.K+(exK<0.3?1.5:exK>0.6?-1:0))*10)/10),
+    lime:ph<5.5?'석회 200kg/10a 시용 필요':ph<crop.ph[1]?'석회 100kg/10a 시용 권장':'석회 보정 불필요',
+    limeOk:ph>=crop.ph[1]
+  };
+}
+
+// ── 작물 적성도 ──
+function calcAptitude(soil){
+  const ph=parseFloat(soil.ph||6.5),om=parseFloat(soil.om||25),ec=parseFloat(soil.ec||1.0);
+  function g(cr){
+    const [,lo,hi]=cr.ph;
+    const phOk=ph>=lo&&ph<=hi, omOk=om>=cr.om*.8, ecOk=ec<=2.0;
+    const sc=[phOk,omOk,ecOk].filter(Boolean).length;
+    return sc===3?1:sc===2?2:sc===1?3:4;
+  }
+  return Object.entries(CROP_CRITERIA)
+    .filter(([k])=>k!=='auto')
+    .map(([k,cr])=>({k,e:cr.e,n:cr.n,g:g(cr)}))
+    .sort((a,b)=>a.g-b.g)
+    .slice(0,6);
+}
+
+function fmtDate(raw){if(!raw)return null;const s=String(raw).replace(/[^0-9]/g,'');if(s.length===8)return s.slice(0,4)+'.'+s.slice(4,6)+'.'+s.slice(6,8);if(s.length===6)return s.slice(0,4)+'.'+s.slice(4,6);return String(raw);}
+
+// ── Lambert 격자 변환 ──
+function latlng2grid(lat,lng){
+  const RE=6371.00877,GR=5,S1=30,S2=60,OLN=126,OLT=38,XO=43,YO=136,D=Math.PI/180;
+  const re=RE/GR,s1=S1*D,s2=S2*D,ol=OLT*D;
+  let sn=Math.log(Math.cos(s1)/Math.cos(s2))/Math.log(Math.tan(Math.PI*.25+s2*.5)/Math.tan(Math.PI*.25+s1*.5));
+  let sf=Math.pow(Math.tan(Math.PI*.25+s1*.5),sn)*Math.cos(s1)/sn;
+  let ro=re*sf/Math.pow(Math.tan(Math.PI*.25+ol*.5),sn);
+  let ra=re*sf/Math.pow(Math.tan(Math.PI*.25+lat*D*.5),sn);
+  let th=lng*D-OLN*D;if(th>Math.PI)th-=2*Math.PI;if(th<-Math.PI)th+=2*Math.PI;th*=sn;
+  return{nx:Math.floor(ra*Math.sin(th)+XO+.5),ny:Math.floor(ro-ra*Math.cos(th)+YO+.5)};
+}
+function getBaseDateTime(){
+  const now=new Date(),h=now.getHours(),pad=n=>String(n).padStart(2,'0');
+  const slots=[2,5,8,11,14,17,20,23],valid=slots.filter(s=>h>=s+1);
+  const bt=valid.length?valid[valid.length-1]:23;
+  const d=bt===23&&h<1?new Date(now-864e5):now;
+  return{base_date:`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`,base_time:`${pad(bt)}00`};
+}
+function extractItems(d){try{const it=d&&d.response&&d.response.body&&d.response.body.items&&d.response.body.items.item;return Array.isArray(it)?it:(it?[it]:[]);}catch(e){return[];}}
+function parseKma(data,nx,ny){
+  const items=extractItems(data);if(!items.length)return null;
+  const by={};items.forEach(it=>{const k=it.fcstDate+it.fcstTime;if(!by[k])by[k]={date:it.fcstDate,time:it.fcstTime};by[k][it.category]=it.fcstValue;});
+  const slots=Object.values(by).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  if(!slots.length)return null;
+  const td=slots[0].date,ts=slots.filter(s=>s.date===td);
+  const sf=v=>{try{return parseFloat(String(v).replace(/강수없음|mm/g,''))||0;}catch{return 0;}};
+  const temps=ts.map(s=>sf(s.TMP||s.T1H)).filter(n=>n!==0);
+  const humids=ts.map(s=>sf(s.REH)).filter(n=>n>0);
+  const rains=ts.map(s=>sf(s.PCP)).filter(n=>n>0);
+  const sky={'1':'맑음','3':'구름많음','4':'흐림'};
+  const byD={};slots.forEach(s=>{if(!byD[s.date])byD[s.date]={temps:[],rains:[],skies:[]};const t=sf(s.TMP||s.T1H);if(t)byD[s.date].temps.push(t);const r=sf(s.PCP);if(r>0)byD[s.date].rains.push(r);if(s.SKY)byD[s.date].skies.push(s.SKY);});
+  const DL=['오늘','내일','모레'];
+  const weekly=Object.entries(byD).slice(0,6).map(([dk,dd],i)=>{const t=dd.temps,sk=dd.skies.length?dd.skies.sort((a,b)=>dd.skies.filter(x=>x===b).length-dd.skies.filter(x=>x===a).length)[0]:'1';return{day:DL[i]||`${parseInt(dk.slice(6))}일`,min:t.length?Math.round(Math.min(...t)):10,max:t.length?Math.round(Math.max(...t)):20,rain:Math.round(dd.rains.reduce((a,b)=>a+b,0)),desc:sky[sk]||'맑음'};});
+  return{avgTemp:temps.length?Math.round(temps.reduce((a,b)=>a+b)/temps.length*10)/10:17,sumRn:Math.round(rains.reduce((a,b)=>a+b,0)),avgHm:humids.length?Math.round(humids.reduce((a,b)=>a+b)/humids.length):65,sky:sky[ts[0]&&ts[0].SKY||'1']||'맑음',weekly,source:'kma',grid:{nx,ny}};
+}
+
+async function tryAPI(url,ck,ttl){const c=cg(ck);if(c)return{d:c,src:'cache'};try{const r=await fetch(url);if(!r.ok)throw new Error();const d=await r.json();cs(ck,d,ttl);return{d,src:'api'};}catch(e){return{d:null,src:'fail'};}}
+
+async function fetchAll(){
+  const pnu=cPnu;
+  if(!pnu||pnu.length!==19){showToast('PNU 19자리를 입력해주세요',true);return;}
+  const btn=document.getElementById('fetchBtn');btn.disabled=true;btn.textContent='조회 중...';
+  setStatus(false,'조회 중...');showLoading();
+
+  const serverUrl=(document.getElementById('serverUrl').value||'https://farmscope-backend-production.up.railway.app/').replace(/\/$/,'');
+  const crop=getActiveCrop();
+  const p=ppnu(pnu);
+
+  // 서버 연결 시도
+  let useServer=false;
+  try {
+    const health=await fetch(serverUrl+'/health',{signal:AbortSignal.timeout(3000)});
+    if(health.ok) useServer=true;
+  } catch(e){}
+
+  const statusEl=document.getElementById('serverStatus');
+
+  if(useServer){
+    // ── 백엔드 서버 경유 (실제 데이터) ──
+    statusEl.style.background='rgba(61,96,32,.12)';
+    statusEl.style.borderColor='rgba(122,182,62,.3)';
+    statusEl.style.color='var(--green-light)';
+    statusEl.textContent='✅ 서버 연결됨 — 실제 API 데이터를 가져오는 중...';
+    try {
+      const actualCropKey = cCropKey==='auto' ? (crop.key||'rice') : cCropKey;
+      const res=await fetch(serverUrl+'/api/farmland/'+pnu+'/health?crop_key='+actualCropKey+'&crop_code='+crop.c);
+      if(!res.ok) throw new Error('서버 오류 '+res.status);
+      const data=await res.json();
+
+      // 서버 응답 파싱
+      const score=data.score;
+
+      // 토양: score.soil 에서 추출
+      const soilRaw=score.soil||{};
+      const soil=(soilRaw.source==='fallback')?mockSoil(cJimok,pnu):{
+        ph:soilRaw.ph, om:soilRaw.om, avP:soilRaw.avP,
+        exK:soilRaw.exK, exCa:soilRaw.exCa, exMg:soilRaw.exMg,
+        ec:soilRaw.ec, surveyDate:soilRaw.surveyDate||soilRaw.lastDate
+      };
+
+      // 기상: score.weather 에서 추출 (서버가 parse해서 내려줌)
+      const wthRaw=score.weather||{};
+      const weather=(wthRaw.source==='fallback')?mockWth(pnu):{
+        avgTemp: wthRaw.avgTemp ?? wthRaw.avg_temp,
+        maxTemp: wthRaw.maxTemp ?? wthRaw.max_temp,
+        minTemp: wthRaw.minTemp ?? wthRaw.min_temp,
+        sumRn:   wthRaw.sumRn   ?? wthRaw.sum_rn ?? 0,
+        avgHm:   wthRaw.avgHm   ?? wthRaw.avg_hm ?? 65,
+        sky:     wthRaw.sky     || '맑음',
+        weekly:  wthRaw.weekly  || mockWth(pnu).weekly,
+        source:  wthRaw.source  || 'api',
+        grid:    wthRaw.grid    || null,
+      };
+
+      // 기상 값이 없으면 목업으로 보완
+      if(weather.avgTemp==null||isNaN(weather.avgTemp)){
+        const mw=mockWth(pnu);
+        weather.avgTemp=mw.avgTemp; weather.sumRn=mw.sumRn;
+        weather.avgHm=mw.avgHm; weather.sky=mw.sky; weather.weekly=mw.weekly;
+      }
+
+      // 병해충
+      const rawPests=data.pest||[];
+      const pests=rawPests.length?rawPests:
+        (crop.pests||[]).slice(0,3).map((name,i)=>({name,risk:i===0?'high':'mid',action:name+' 방제 약제 처리 권장'}));
+
+      const sSrc=(data.sources?.soil==='api'&&soilRaw.source!=='fallback')?'api':'mock';
+      const wSrc=(data.sources?.weather==='kma'&&wthRaw.source!=='fallback')?'kma':'mock';
+      const pSrc=data.sources?.pest==='api'?'api':'mock';
+
+      const scoreObj={
+        total:score.total, grade:score.grade,
+        ss:score.soil_score, ws:score.weather_score, ps:score.pest_score,
+        hint:{
+          ph:parseFloat(soil.ph||6.5), phOptMin:crop.ph[1], phOptMax:crop.ph[2],
+          t:parseFloat(weather.avgTemp||17), tOptMin:crop.temp[0], tOptMax:crop.temp[1],
+          om:parseFloat(soil.om||25), avP:parseFloat(soil.avP||100)
+        }
+      };
+
+      statusEl.textContent='✅ 서버 연결됨 — 실제 데이터 로드 완료';
+      render({pnu,p,crop,soil,sSrc,weather,wSrc,pests,pSrc,score:scoreObj});
+      setStatus(true,crop.e+' '+crop.n+' 실제 데이터 로드 완료');
+      showToast(cName+' — 실제 데이터');
+    } catch(e){
+      statusEl.textContent='⚠ 서버 응답 오류: '+e.message;
+      useMock();
+    }
+  } else {
+    // ── 서버 없음 → 목업 ──
+    statusEl.style.background='rgba(212,136,42,.08)';
+    statusEl.style.borderColor='rgba(212,136,42,.3)';
+    statusEl.style.color='var(--amber-light)';
+    statusEl.textContent='⚠ 서버에 연결할 수 없습니다 ('+serverUrl+') — 목업 데이터로 표시합니다. 서버를 실행해주세요.';
+    useMock();
+  }
+
+  function useMock(){
+    const soil=mockSoil(cJimok,pnu);
+    const weather=mockWth(pnu);
+    const pests=(crop.pests||[]).slice(0,3).map((name,i)=>({name,risk:i===0?'high':'mid',action:name+' 방제 약제 처리 권장'}));
+    const score=calcScore(soil,weather,pests,crop);
+    render({pnu,p,crop,soil,sSrc:'mock',weather,wSrc:'mock',pests,pSrc:'mock',score});
+    setStatus(false,'서버 미연결 — 목업 데이터');
+    showToast(cName+' — 목업 데이터 (서버 미연결)',true);
+  }
+
+  btn.disabled=false;btn.textContent='조회하기';
+}
+
+function showLoading(){document.getElementById('dashboardArea').innerHTML='<div class="loading"><div class="spinner"></div><div>'+cPnu+' / '+getActiveCrop().n+' 기준 분석 중...</div></div>';}
+
+function si(key,val,status,hint){
+  const t={good:'적정',warn:'주의',bad:'불량'};
+  return '<div class="soil-item"><div class="soil-val">'+(val!=null?val:'-')+'</div><div class="soil-key">'+key+'</div><div class="soil-status '+status+'">'+t[status]+(hint?' ('+hint+')':'')+'</div></div>';
+}
+
+function genActions(score,soil,weather,pests,crop){
+  const a=[];const hp=pests.filter(p=>p.risk==='high');
+  if(hp.length)a.push({icon:'⚠',u:'urgent',title:(hp[0].pestNm||hp[0].name)+' 방제',desc:hp[0].action||hp[0].actionGuide||'전용 약제 살포',when:'오늘'});
+  const h=score.hint;
+  if(h&&h.t<h.tOptMin-3)a.push({icon:'🌡',u:'warn',title:crop.n+' 저온 주의',desc:'현재 '+h.t+'°C — 생육 최적 '+h.tOptMin+'°C 이상 필요',when:'지속'});
+  else if(h&&h.t>h.tOptMax+3)a.push({icon:'🔥',u:'warn',title:crop.n+' 고온 스트레스',desc:'현재 '+h.t+'°C — 생육 최적 '+h.tOptMax+'°C 이하 권장',when:'지속'});
+  if(weather.sumRn>80)a.push({icon:'🌧',u:'warn',title:'배수 점검',desc:weather.sumRn+'mm 예상 — 침수 주의',when:'오늘'});
+  else if(weather.sumRn===0&&parseFloat(weather.avgTemp)>24)a.push({icon:'💧',u:'warn',title:'관개 점검',desc:'고온 건조 — 수분 부족 주의',when:'오늘'});
+  if(h&&h.ph<h.phOptMin)a.push({icon:'🪨',u:'warn',title:'토양 pH 낮음',desc:'현재 pH '+h.ph+' — '+crop.n+' 적정 '+h.phOptMin+'~'+h.phOptMax,when:'이번 주'});
+  const tmr=(weather.weekly||[])[1];
+  if(tmr&&tmr.rain===0&&tmr.max<=h.tOptMax+2)a.push({icon:'🌱',u:'ok',title:tmr.day+' '+crop.n+' 작업 최적',desc:tmr.min+'~'+tmr.max+'°C, 강수 없음',when:tmr.day});
+  if(score.total>=70&&a.length<2)a.push({icon:'✓',u:'ok',title:'농지 상태 양호',desc:crop.n+' 재배 환경 양호',when:'지속'});
+  return a.slice(0,4);
+}
+
+function render({pnu,p,crop,soil,sSrc,weather,wSrc,pests,pSrc,score}){
+  const gc=score.grade==='좋음'?'grade-good':score.grade==='보통'?'grade-mid':'grade-bad';
+  const r=60,circ=(2*Math.PI*r).toFixed(1),offset=(circ*(1-score.total/100)).toFixed(1);
+  const rc=score.total>=70?'#7ab63e':score.total>=40?'#d4882a':'#c0442a';
+  const today=new Date(),ds=(today.getMonth()+1)+'월 '+today.getDate()+'일';
+  const sb=(src,lbl,ml)=>'<span class="sb '+(src==='api'||src==='kma'?'live':'mock')+'"'+(ml?' style="margin-left:'+ml+'"':'')+'>'+lbl+': '+(src==='api'?'실측':src==='kma'?'기상청':'목업')+'</span>';
+  const h=score.hint||{};
+  const phStatus=h.ph>=h.phOptMin&&h.ph<=h.phOptMax?'good':'warn';
+  const surveyDate=fmtDate(soil.surveyDate||soil.checkDate||soil.lastDate||soil.srvyDt);
+  const fert=calcFertilizer(soil,crop);
+  const apts=calcAptitude(soil);
+  const GL=['매우적합','적합','보통','부적합'],GC=['ag1','ag2','ag3','ag4'];
+  const actions=genActions(score,soil,weather,pests,crop);
+
+  const weeklyHtml=(weather.weekly||[]).map((w,i)=>'<div class="weekly-item"><span class="wday" style="'+(i===0?'color:var(--green-light);font-weight:500':'')+'">'+(w.day||'')+(w.date?'<span style="font-size:10px;opacity:.6;display:block;margin-top:1px">'+w.date+'</span>':'')+' </span><span class="wtmin">'+w.min+'°</span><div class="wbar"><div class="wbar-fill" style="width:'+Math.min(100,Math.max(10,(w.max-w.min)/18*100))+'%"></div></div><span class="wtmax">'+w.max+'°</span><span class="wrain">'+(w.rain>0?w.rain+'mm':'-')+'</span><span class="wsky">'+w.desc+'</span></div>').join('');
+  const pestsHtml=pests.length===0?'<div style="color:var(--text3);font-size:12px;padding:8px">발생 없음 ✓</div>':pests.map(pp=>'<div class="pest-item '+(pp.risk||'low')+'"><div style="flex:1"><div class="pest-name">'+(pp.pestNm||pp.name||'병해충')+'</div><div class="pest-meta">'+(pp.cropNm||crop.n)+(pp.sigunNm?' · '+pp.sigunNm:'')+'</div>'+(pp.action||pp.actionGuide?'<div class="pest-meta" style="color:var(--text2);margin-top:2px">'+(pp.action||pp.actionGuide)+'</div>':'')+'</div><span class="pest-badge '+(pp.risk||'low')+'">'+(pp.risk==='high'?'주의':pp.risk==='mid'?'경계':'관찰')+'</span></div>').join('');
+  const actionsHtml=actions.map(a=>'<div class="action-item"><div class="action-icon '+a.u+'">'+a.icon+'</div><div class="action-text"><div class="action-title">'+a.title+'</div><div class="action-desc">'+a.desc+'</div></div><div class="action-when">'+a.when+'</div></div>').join('');
+
+  document.getElementById('dashboardArea').innerHTML=
+    '<div class="section-title">'+cName+' — '+crop.e+crop.n+' 기준 건강 리포트 <span style="font-size:11px;color:var(--text3);text-transform:none;letter-spacing:0;margin-left:8px;font-weight:400">'+p.sido+' · '+p.jimok+' · '+ds+'</span></div>'
+
+    +'<div class="dashboard fade-up">'
+      +'<div class="score-card">'
+        +'<div class="score-label">'+crop.e+' '+crop.n+' 기준 건강 점수</div>'
+        +'<div class="ring-wrap"><svg viewBox="0 0 144 144"><circle cx="72" cy="72" r="'+r+'" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10"/><circle cx="72" cy="72" r="'+r+'" fill="none" stroke="'+rc+'" stroke-width="10" stroke-dasharray="'+circ+'" stroke-dashoffset="'+offset+'" stroke-linecap="round" transform="rotate(-90 72 72)" style="transition:stroke-dashoffset 1s cubic-bezier(.4,0,.2,1)"/></svg><div class="ring-center"><div class="ring-num">'+score.total+'</div><div class="ring-max">/ 100</div></div></div>'
+        +'<div class="grade-badge '+gc+'">'+score.grade+'</div>'
+        +'<div class="score-items">'
+          +'<div class="score-item"><span class="sil">토양</span><div class="score-bar"><div class="score-bar-fill" style="width:'+(score.ss/40*100)+'%;background:var(--green)"></div></div><span class="siv">'+score.ss+'/40</span></div>'
+          +'<div class="score-item"><span class="sil">기상</span><div class="score-bar"><div class="score-bar-fill" style="width:'+(score.ws/30*100)+'%;background:var(--amber)"></div></div><span class="siv">'+score.ws+'/30</span></div>'
+          +'<div class="score-item"><span class="sil">병해충</span><div class="score-bar"><div class="score-bar-fill" style="width:'+(score.ps/30*100)+'%;background:var(--red)"></div></div><span class="siv">'+score.ps+'/30</span></div>'
+        +'</div>'
+        +'<div style="margin-top:10px;width:100%;padding:8px 10px;background:var(--bg2);border-radius:8px;font-size:11px;color:var(--text3);line-height:1.8">'
+          +'<div>토양 적정 pH <strong style="color:var(--text2)">'+h.phOptMin+'~'+h.phOptMax+'</strong> · 현재 <strong style="color:'+(phStatus==='good'?'var(--green)':'var(--amber-light)')+'">'+h.ph+'</strong></div>'
+          +'<div>생육 최적 온도 <strong style="color:var(--text2)">'+h.tOptMin+'~'+h.tOptMax+'°C</strong> · 현재 <strong style="color:'+(h.t>=h.tOptMin&&h.t<=h.tOptMax?'var(--green)':'var(--amber-light)')+'">'+h.t+'°C</strong></div>'
+        +'</div>'
+        +'<div class="farm-tags" style="margin-top:10px">'
+          +'<span class="ftag">PNU '+pnu.substring(0,8)+'…</span>'
+          +'<span class="ftag active-crop">'+crop.e+crop.n+'</span>'
+          +(weather.grid?'<span class="ftag">nx:'+weather.grid.nx+' ny:'+weather.grid.ny+'</span>':'')
+        +'</div>'
+        +'<div style="display:flex;gap:5px;flex-wrap:wrap;width:100%;margin-top:8px">'+sb(sSrc,'토양')+sb(wSrc,'기상','4px')+sb(pSrc,'병해충','4px')+'</div>'
+      +'</div>'
+      +'<div class="info-panels">'
+        +'<div class="panel fade-up-2">'
+          +'<div class="panel-title">오늘 기상 <span class="sb '+(wSrc==='kma'?'live':'mock')+'">'+(wSrc==='kma'?'기상청 단기예보':(weather&&weather.generatedAt?'계절 추정 · '+weather.generatedAt:'계절 기반 추정'))+'</span><span class="sb info">'+crop.n+' 최적 '+h.tOptMin+'~'+h.tOptMax+'°C</span></div>'
+          +'<div class="weather-grid">'
+            +'<div class="weather-item"><div class="weather-icon">🌡</div><div class="weather-val" style="color:'+(h.t>=h.tOptMin&&h.t<=h.tOptMax?'var(--green-light)':'var(--amber-light)')+'">'+weather.avgTemp+'°</div><div class="weather-key">평균기온</div></div>'
+            +'<div class="weather-item"><div class="weather-icon">🌧</div><div class="weather-val">'+weather.sumRn+'mm</div><div class="weather-key">강수량</div></div>'
+            +'<div class="weather-item"><div class="weather-icon">💧</div><div class="weather-val">'+weather.avgHm+'%</div><div class="weather-key">습도</div></div>'
+            +'<div class="weather-item"><div class="weather-icon">🌤</div><div class="weather-val" style="font-size:12px">'+weather.sky+'</div><div class="weather-key">날씨</div></div>'
+          +'</div>'
+        +'</div>'
+        +'<div class="panel fade-up-3"><div class="panel-title">주간 예보</div><div class="weekly-list">'+weeklyHtml+'</div></div>'
+      +'</div>'
+    +'</div>'
+
+    +'<div class="bottom-grid fade-up-4">'
+      +'<div class="panel"><div class="panel-title">'+crop.e+crop.n+' 병해충 <span class="sb '+(pSrc==='api'?'live':'mock')+'">'+(pSrc==='api'?'실제 발생':'작물별 예시')+'</span></div><div class="pest-list">'+pestsHtml+'</div></div>'
+      +'<div class="panel"><div class="panel-title">오늘의 행동 지침</div><div class="action-list">'+actionsHtml+'</div></div>'
+    +'</div>'
+
+    // 토양 분석 (전폭)
+    +'<div class="panel fade-up" style="margin-bottom:18px">'
+      +'<div class="panel-title">토양 분석 <span class="panel-sub">흙토람 연동 준비</span><span class="sb '+(sSrc==='api'?'live':'mock')+'" style="margin-left:auto">'+(sSrc==='api'?'필지 실측':'지목 평균')+'</span></div>'
+      +(sSrc!=='api'?'<div style="font-size:11px;color:var(--amber-light);padding:6px 10px;background:rgba(212,136,42,.08);border-radius:6px;margin-bottom:10px">토양검정 이력 없음 — 지목별 평균값 표시. 농업기술센터에 검정 신청 시 필지별 실측값이 표시됩니다.</div>':'')
+      +'<div class="soil-date">최근 검정일 <span class="soil-date-badge">'+(surveyDate||'미확인')+'</span><span style="font-size:10px;color:var(--text3)">'+crop.n+' 적정 pH: '+h.phOptMin+'~'+h.phOptMax+'</span></div>'
+      +'<div class="soil-grid">'
+        +si('pH',h.ph,phStatus,h.ph>=h.phOptMin&&h.ph<=h.phOptMax?'':h.ph<h.phOptMin?'낮음':'높음')
+        +si('유기물',(soil.om||'-')+'g/kg',parseFloat(soil.om||0)>=crop.om*0.8?'good':'warn')
+        +si('유효인산',(soil.avP||'-')+'mg',parseFloat(soil.avP||0)>=crop.avP*0.8?'good':'warn')
+        +si('칼륨',(soil.exK||'-')+'cmol',parseFloat(soil.exK||0)>=0.3?'good':'warn')
+        +si('칼슘',(soil.exCa||'-')+'cmol',parseFloat(soil.exCa||0)>=5?'good':'warn')
+        +si('EC',(soil.ec||'-')+'dS/m',parseFloat(soil.ec||0)<=2?'good':'bad')
+      +'</div>'
+      +'<div class="divider"></div>'
+      +'<div class="sub-title">비료 처방 <span>'+crop.n+' 기준 · 10a당 권장량</span></div>'
+      +'<div class="fert-grid">'
+        +'<div class="fert-item"><div class="fert-val">'+fert.N+'</div><div class="fert-key">질소 (N)</div><div class="fert-unit">kg/10a</div></div>'
+        +'<div class="fert-item"><div class="fert-val">'+fert.P+'</div><div class="fert-key">인산 (P₂O₅)</div><div class="fert-unit">kg/10a</div></div>'
+        +'<div class="fert-item"><div class="fert-val">'+fert.K+'</div><div class="fert-key">칼리 (K₂O)</div><div class="fert-unit">kg/10a</div></div>'
+      +'</div>'
+      +'<div class="lime-row" style="color:'+(fert.limeOk?'var(--green)':'var(--amber-light)')+'">'+fert.lime+'</div>'
+    +'</div>'
+
+    // 작물 적성도 (전폭)
+    +'<div class="panel fade-up" style="margin-bottom:18px">'
+      +'<div class="panel-title">작물 적성도 <span class="panel-sub">토양 수치 기반 상위 6개 · 흙토람 API 연동 시 공식값으로 교체</span></div>'
+      +'<div class="aptitude-grid">'+apts.map(a=>'<div class="apt-item"><div class="apt-icon">'+a.e+'</div><div class="apt-name">'+a.n+'</div><span class="apt-grade '+GC[a.g-1]+'">'+GL[a.g-1]+'</span></div>').join('')+'</div>'
+    +'</div>';
+}
+
+function setStatus(on,text){document.getElementById('statusDot').className='status-dot'+(on?' on':'');document.getElementById('statusText').textContent=text;}
+function showToast(msg,isError){const t=document.getElementById('toast');t.textContent=msg;t.className='toast'+(isError?' error':'')+' show';setTimeout(function(){t.className='toast'+(isError?' error':'');},3500);}
+// 초기화: 첫 번째 농지 자동 선택
+(function(){
+  renderFarmList();
+  const farms=loadFarms();
+  if(farms.length) selFarm(farms[0]);
+})();
+</script>
+</body>
+</html>
